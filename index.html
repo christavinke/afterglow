@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="description" content="AFTERGLOW — a customizable music photobooth. Your photos, music and artwork never leave your device." />
+  <meta name="theme-color" content="#4a0a15" />
+  <title>AFTERGLOW photobooth</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='%23481525'/%3E%3Cpath fill='%23f5ebdd' d='M12 3l1.4 6.6L19 6l-3.6 5.6L21 12l-5.6.4L19 18l-5.6-3.6L12 21l-1.4-6.6L5 18l3.6-5.6L3 12l5.6-.4L5 6l5.6 3.6z'/%3E%3C/svg%3E" />
+
+  <!-- Self-hosted open-license fonts (Courier Prime + Inter, both SIL OFL). No external requests. -->
+  <link rel="preload" href="assets/fonts/courier-prime-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="preload" href="assets/fonts/courier-prime-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin />
+
+  <link rel="stylesheet" href="css/main.css" />
+  <link rel="stylesheet" href="css/setup.css" />
+  <link rel="stylesheet" href="css/result.css" />
+  <link rel="stylesheet" href="css/stickers.css" />
+</head>
+
+<body data-screen="welcome" data-phase="idle">
+
+  <!-- Shared SVG symbols -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+    <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 .8l1.7 8.1 6.9-4.5-4.5 6.9 8.1 1.7-8.1 1.7 4.5 6.9-6.9-4.5L12 23.2l-1.7-8.1-6.9 4.5 4.5-6.9L.8 12l8.1-1.7-4.5-6.9 6.9 4.5z"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></symbol>
+    <symbol id="i-note" viewBox="0 0 24 24"><path d="M9 18V6l10-2v12M9 18a3 3 0 11-3-3 3 3 0 013 3zm10-2a3 3 0 11-3-3 3 3 0 013 3z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></symbol>
+    <symbol id="i-flip" viewBox="0 0 24 24"><path d="M4 9a8 8 0 0114-3l2 2M20 15a8 8 0 01-14 3l-2-2M20 4v4h-4M4 20v-4h4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-vol" viewBox="0 0 24 24"><path d="M3 9v6h4l5 4V5L7 9zm13.5 3a4.5 4.5 0 00-2.5-4v8a4.5 4.5 0 002.5-4z"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  </svg>
+
+  <div class="bg" aria-hidden="true"></div>
+
+  <header class="brand">
+    <span class="brand__name">AFTERGLOW</span><span class="brand__sub"> photobooth</span>
+  </header>
+
+  <div class="hud">
+    <button class="hud__btn" id="music-btn" type="button" aria-label="Play music" aria-pressed="false">
+      <svg class="ico ico--play" aria-hidden="true"><use href="#i-play"/></svg>
+      <svg class="ico ico--pause" aria-hidden="true"><use href="#i-pause"/></svg>
+      <span class="hud__label" id="music-btn-label">play</span>
+    </button>
+    <button class="hud__btn" id="customize-btn" type="button">
+      <svg class="ico" aria-hidden="true"><use href="#i-star"/></svg>
+      <span class="hud__label">customize</span>
+    </button>
+  </div>
+
+  <!-- ================= STAGE ================= -->
+  <main class="stage" id="stage">
+
+    <div class="scene" id="scene">
+
+      <!-- CD is mounted here by js/disc.js -->
+      <div class="cd-slot" id="cd-slot"></div>
+
+      <figure class="polaroid" id="polaroid">
+        <div class="polaroid__photo" id="photo-window">
+          <div class="polaroid__placeholder" aria-hidden="true"></div>
+          <video id="cam" playsinline muted autoplay disablepictureinpicture></video>
+          <img id="freeze" alt="" hidden />
+          <p class="polaroid__msg" id="polaroid-msg">press start when you're ready</p>
+          <div class="polaroid__count" id="count" aria-live="assertive"></div>
+          <div class="polaroid__flash" id="flash" aria-hidden="true"></div>
+        </div>
+        <figcaption class="polaroid__caption">AFTERGLOW photobooth no. <span id="session-no">01</span></figcaption>
+        <button class="polaroid__flip" id="flip-btn" type="button" aria-label="Switch camera" hidden>
+          <svg class="ico" aria-hidden="true"><use href="#i-flip"/></svg>
+        </button>
+      </figure>
+
+      <div class="ticker" id="ticker">
+        <p class="lyric" id="lyric" aria-live="off"></p>
+        <div class="dashes" id="dashes" aria-hidden="true"></div>
+      </div>
+
+      <button class="pill pill--cream start" id="start-btn" type="button">
+        <span>start</span><svg class="ico star" aria-hidden="true"><use href="#i-star"/></svg>
+      </button>
+
+      <button class="stop-link" id="stop-btn" type="button" hidden>stop</button>
+
+      <!-- shown instead of the start button when the camera cannot start -->
+      <div class="cam-error" id="cam-error" hidden>
+        <button class="pill pill--cream pill--sm" id="err-retry" type="button">try again</button>
+        <button class="pill pill--ghost pill--sm" id="err-upload" type="button">upload photos</button>
+        <button class="link" id="err-back" type="button">back</button>
+        <input type="file" id="err-files" accept="image/*" multiple hidden />
+      </div>
+    </div>
+
+    <!-- Developing + result -->
+    <section class="strip-stage" id="strip-stage" aria-label="Your photo strip" hidden>
+      <div class="strip-wrap" id="strip-wrap">
+        <div class="lace" id="lace" aria-hidden="true"></div>
+        <div class="strip" id="strip">
+          <img id="strip-img" alt="Your finished photo strip" />
+          <div class="dev-covers" id="dev-covers" aria-hidden="true"></div>
+        </div>
+        <p class="developing" id="developing" role="status">developing your strip.</p>
+      </div>
+
+      <div class="actions" id="actions">
+        <button class="pill pill--cream" id="save-btn" type="button">save this strip</button>
+        <div class="fmt" role="group" aria-label="File format">
+          <button type="button" class="fmt__btn" data-fmt="png" aria-pressed="true">png</button>
+          <button type="button" class="fmt__btn" data-fmt="jpg" aria-pressed="false">jpg</button>
+        </div>
+        <button class="pill pill--ghost" id="deco-btn" type="button">decorate ✦</button>
+        <button class="pill pill--ghost" id="share-btn" type="button" hidden>share</button>
+        <button class="pill pill--ghost" id="again-btn" type="button">take again</button>
+        <button class="pill pill--ghost" id="close-btn" type="button">close</button>
+      </div>
+
+      <!-- sticker & emoji editor (js/sticker-editor.js) -->
+      <aside class="deco" id="deco-panel" aria-label="Sticker and emoji editor" hidden>
+        <header class="deco__head">
+          <h3>decorate</h3>
+          <button class="deco__fold" id="deco-fold" type="button" aria-expanded="true">hide list</button>
+          <button class="pill pill--cream pill--sm" id="deco-done" type="button">done</button>
+        </header>
+        <div class="deco__tools" role="toolbar" aria-label="Selected decoration">
+          <button type="button" data-act="duplicate" disabled>duplicate</button>
+          <button type="button" data-act="forward" disabled aria-label="Bring forward">forward</button>
+          <button type="button" data-act="back" disabled aria-label="Send backward">back</button>
+          <button type="button" data-act="delete" disabled>delete</button>
+        </div>
+        <p class="deco__hint" id="deco-hint"></p>
+        <div class="deco__tabs" role="tablist">
+          <button type="button" class="deco__tab" role="tab" data-tab="stickers" aria-selected="true">stickers</button>
+          <button type="button" class="deco__tab" role="tab" data-tab="emoji" aria-selected="false">emoji</button>
+        </div>
+        <div class="deco__body">
+          <div id="deco-stickers">
+            <div class="deco__row">
+              <input type="file" id="stk-file" accept="image/png,image/webp,image/jpeg,image/svg+xml,.png,.webp,.jpg,.jpeg,.svg" multiple hidden />
+              <button class="pill pill--cream pill--sm" id="stk-upload" type="button">upload sticker</button>
+              <span class="deco__msg" id="stk-msg" role="status"></span>
+            </div>
+            <div class="stk-grid" id="stk-grid"></div>
+            <p class="deco__msg" id="stk-note"></p>
+          </div>
+          <div id="deco-emoji" hidden>
+            <form class="deco__row" id="emo-form" autocomplete="off">
+              <input id="emo-input" type="text" maxlength="40" placeholder="type or paste any emoji or symbol" aria-label="Emoji or characters to add" />
+              <button class="pill pill--cream pill--sm" type="submit">add</button>
+            </form>
+            <div class="emo-grid" id="emo-grid"></div>
+          </div>
+        </div>
+      </aside>
+    </section>
+
+  </main>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <!-- ================= SETUP SHEET ================= -->
+  <div class="sheet" id="sheet" hidden>
+    <div class="sheet__backdrop" data-close></div>
+    <section class="sheet__card" id="sheet-card" role="dialog" aria-modal="true" aria-labelledby="sheet-title" tabindex="-1">
+      <header class="sheet__head">
+        <h2 id="sheet-title">set up your session</h2>
+        <button class="sheet__x" type="button" data-close aria-label="Close setup">&times;</button>
+      </header>
+
+      <nav class="steps" role="tablist" aria-label="Setup steps">
+        <button class="steps__tab" role="tab" id="tab-disc"  data-step="disc"  aria-controls="panel-disc"><b>01</b> disc</button>
+        <button class="steps__tab" role="tab" id="tab-music" data-step="music" aria-controls="panel-music"><b>02</b> music</button>
+        <button class="steps__tab" role="tab" id="tab-strip" data-step="strip" aria-controls="panel-strip"><b>03</b> strip</button>
+      </nav>
+
+      <div class="sheet__body">
+
+        <!-- 01 DISC -->
+        <div role="tabpanel" id="panel-disc" aria-labelledby="tab-disc" data-panel="disc">
+          <p class="lede">put your own artwork on the disc.</p>
+          <div class="disc-panel">
+            <div class="crop" id="crop-cd" aria-label="Disc preview. Drag to reposition artwork."></div>
+            <div class="disc-panel__ctl">
+              <input type="file" id="art-file" accept="image/*" hidden />
+              <button class="pill pill--cream pill--sm" id="art-upload" type="button">upload artwork</button>
+              <button class="pill pill--ghost pill--sm" id="art-reset" type="button" hidden>reset to default</button>
+              <label class="field field--range" id="zoom-field" hidden>
+                <span>zoom</span>
+                <input type="range" id="art-zoom" min="1" max="3" step="0.01" value="1" />
+              </label>
+              <p class="hint" id="art-hint">drag the disc to reposition. keep faces away from the center hole.</p>
+              <p class="msg" id="art-msg" role="alert"></p>
+            </div>
+          </div>
+        </div>
+
+        <!-- 02 MUSIC -->
+        <div role="tabpanel" id="panel-music" aria-labelledby="tab-music" data-panel="music" hidden>
+          <p class="lede">your song, your lyrics. everything stays on this device.</p>
+
+          <!-- ready-made songs (list lives in js/songs.js) -->
+          <div class="songs" id="song-gallery" aria-label="Ready-made songs"></div>
+          <p class="songs__info" id="song-info" hidden></p>
+          <p class="msg" id="song-msg" role="alert"></p>
+
+          <div class="row">
+            <input type="file" id="mp3-file" accept="audio/mpeg,audio/*,.mp3" hidden />
+            <button class="pill pill--cream pill--sm" id="mp3-upload" type="button">upload mp3</button>
+            <span class="filename" id="mp3-name">demo loop</span>
+            <button class="link" id="mp3-demo" type="button" hidden>use demo track</button>
+          </div>
+          <p class="msg" id="mp3-msg" role="alert"></p>
+
+          <div class="grid2">
+            <label class="field"><span>song title</span><input id="track-title" maxlength="32" autocomplete="off" /></label>
+            <label class="field"><span>artist</span><input id="track-artist" maxlength="32" autocomplete="off" /></label>
+          </div>
+
+          <div class="player" aria-label="Music preview">
+            <button class="icon-btn" id="p-play" type="button" aria-label="Play">
+              <svg class="ico ico--play" aria-hidden="true"><use href="#i-play"/></svg>
+              <svg class="ico ico--pause" aria-hidden="true"><use href="#i-pause"/></svg>
+            </button>
+            <span class="time" id="p-cur">0:00</span>
+            <input type="range" class="range" id="p-seek" min="0" max="1000" value="0" aria-label="Seek" />
+            <span class="time" id="p-dur">0:00</span>
+            <label class="vol"><svg class="ico" aria-hidden="true"><use href="#i-vol"/></svg>
+              <input type="range" class="range" id="p-vol" min="0" max="100" value="80" aria-label="Volume" />
+            </label>
+          </div>
+
+          <div class="lyrics-box">
+            <div class="seg" role="group" aria-label="Lyrics source">
+              <button type="button" class="seg__btn" data-lmode="manual" aria-pressed="true">type lyrics</button>
+              <button type="button" class="seg__btn" data-lmode="lrc" aria-pressed="false">upload .lrc</button>
+            </div>
+            <div id="lyrics-manual">
+              <textarea id="lyrics-text" rows="5" spellcheck="false" aria-label="Lyrics, one line per row" placeholder="one line per row. lines are spread evenly across the song."></textarea>
+            </div>
+            <div id="lyrics-lrc" hidden>
+              <input type="file" id="lrc-file" accept=".lrc,.txt,text/plain" hidden />
+              <div class="row">
+                <button class="pill pill--cream pill--sm" id="lrc-upload" type="button">choose .lrc file</button>
+                <span class="filename" id="lrc-status">synced lyrics follow the song exactly</span>
+              </div>
+            </div>
+            <div class="peek" id="lyric-peek" aria-label="Lyrics preview">
+              <p class="peek__prev"></p><p class="peek__cur"></p><p class="peek__next"></p>
+            </div>
+            <div class="row row--end"><button class="link" id="lyrics-clear" type="button">clear lyrics</button></div>
+            <p class="msg" id="lyrics-msg" role="alert"></p>
+          </div>
+        </div>
+
+        <!-- 03 STRIP -->
+        <div role="tabpanel" id="panel-strip" aria-labelledby="tab-strip" data-panel="strip" hidden>
+          <p class="lede">choose your strip. the camera starts after you press begin.</p>
+          <div class="tpl-grid" id="tpl-grid" role="radiogroup" aria-label="Strip templates"></div>
+          <div class="row row--spread">
+            <label class="inline"><span>timer</span>
+              <select id="timer" aria-label="Countdown seconds">
+                <option value="3" selected>3 s</option><option value="5">5 s</option><option value="10">10 s</option>
+              </select>
+            </label>
+            <input type="file" id="photos-file" accept="image/*" multiple hidden />
+            <button class="link" id="upload-instead" type="button">upload photos instead</button>
+          </div>
+          <p class="msg" id="photos-msg" role="alert"></p>
+        </div>
+
+      </div>
+
+      <footer class="sheet__foot">
+        <button class="pill pill--ghost" id="sheet-back" type="button">back</button>
+        <button class="pill pill--cream" id="sheet-next" type="button">next</button>
+      </footer>
+    </section>
+  </div>
+
+  <noscript><p style="position:fixed;inset:auto 0 20px;text-align:center;color:#f3e9d8;font-family:monospace">AFTERGLOW needs JavaScript.</p></noscript>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

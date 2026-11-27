@@ -1,0 +1,75 @@
+/* =====================================================================
+   AFTERGLOW — stickers.css   (sticker & emoji editor on the result screen)
+   Same palette as the rest: maroon, cream, soft borders.
+   ===================================================================== */
+
+/* the editor replaces the action buttons while it is open */
+body.is-decorating .actions { display: none; }
+
+/* overlay that sits on the strip: a canvas (the decorations) + a selection frame */
+.deco-layer { position: absolute; inset: 0; z-index: 3; pointer-events: none; touch-action: none; -webkit-user-select: none; user-select: none; }
+.deco-layer canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; }
+.deco-layer.is-editing { pointer-events: auto; cursor: grab; }
+.deco-layer.is-editing:active { cursor: grabbing; }
+body:not([data-screen="result"]) .deco-layer { visibility: hidden; }
+
+.deco-box { position: absolute; pointer-events: none; outline: 2px dashed var(--cream); outline-offset: 3px; border-radius: 2px; box-shadow: 0 0 0 1px rgba(60,4,16,.6); }
+.deco-box[hidden] { display: none; }
+.deco-h { position: absolute; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 50%; border: 2px solid #5b1022; background: var(--cream); color: #5b1022; font: 700 17px/1 inherit; padding: 0; pointer-events: auto; cursor: pointer; box-shadow: 0 2px 6px rgba(0,0,0,.45); touch-action: none; }
+.deco-h::after { content: ""; position: absolute; inset: -6px; border-radius: 50%; }   /* bigger invisible touch target (48px) */
+.deco-h--del { left: 0; top: 0; transform: translate(-50%, -50%); }
+.deco-h--scale { right: 0; bottom: 0; transform: translate(50%, 50%); cursor: nwse-resize; }
+
+/* the panel */
+.deco { flex: none; width: 320px; max-height: 100%; display: flex; flex-direction: column; gap: 10px; padding: 14px; box-sizing: border-box; color: var(--cream); background: rgba(40,4,14,.86); border: 2px solid rgba(245,235,221,.28); border-radius: 16px; box-shadow: 0 14px 40px rgba(0,0,0,.5); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); animation: fade-in .35s ease-out both; }
+.deco[hidden] { display: none; }
+.deco__head { display: flex; align-items: center; justify-content: space-between; }
+.deco__head h3 { margin: 0; margin-right: auto; font-size: 15px; letter-spacing: .22em; font-weight: 700; }
+.deco__tools { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.deco__tools button, .deco__tab { min-height: 44px; padding: 0 4px; font: inherit; font-size: 12px; letter-spacing: .08em; color: var(--cream); background: rgba(245,235,221,.08); border: 1.5px solid rgba(245,235,221,.3); border-radius: 10px; cursor: pointer; }
+.deco__tools button:disabled { opacity: .35; cursor: default; }
+.deco__tools button:not(:disabled):hover { background: rgba(245,235,221,.18); }
+.deco__tools [data-act=delete]:not(:disabled) { border-color: #ff9b8f; color: #ffd2cb; }
+.deco__hint { margin: 0; font-size: 12px; line-height: 1.4; letter-spacing: .04em; color: rgba(245,235,221,.7); min-height: 2.8em; }
+.deco__tabs { display: flex; gap: 6px; }
+.deco__tab { flex: 1; font-size: 13px; letter-spacing: .14em; }
+.deco__tab[aria-selected="true"] { background: var(--cream); color: #5b1022; border-color: var(--cream); font-weight: 700; }
+.deco__body { overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; min-height: 0; flex: 1; padding-right: 2px; }
+.deco__row { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
+.deco__row input[type=text] { flex: 1 1 140px; min-width: 0; min-height: 44px; padding: 0 12px; box-sizing: border-box; font: inherit; font-size: 16px; color: var(--cream); background: rgba(0,0,0,.25); border: 1.5px solid rgba(245,235,221,.35); border-radius: 10px; }
+.deco__msg { margin: 0; font-size: 12px; line-height: 1.4; color: #ffc9c0; flex: 1 1 100%; }
+.deco__msg:empty { display: none; }
+.deco__msg.ok { color: #cfe8c8; }
+
+.stk-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; }
+.stk { position: relative; }
+.stk__btn { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px 4px; font: inherit; color: var(--cream); background: rgba(245,235,221,.07); border: 1.5px solid rgba(245,235,221,.22); border-radius: 12px; cursor: pointer; }
+.stk__btn:hover:not(:disabled) { background: rgba(245,235,221,.16); }
+.stk__btn:active:not(:disabled) { transform: scale(.96); }
+.stk__btn img { width: 100%; aspect-ratio: 1; object-fit: contain; display: block; }
+.stk__name { max-width: 100%; font-size: 10.5px; letter-spacing: .05em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.stk.is-missing { opacity: .35; }
+.stk.is-mine .stk__btn { border-color: rgba(245,235,221,.5); }
+.stk__tag { position: absolute; left: 6px; top: 6px; padding: 1px 6px; font-size: 9px; letter-spacing: .1em; border-radius: 8px; background: var(--cream); color: #5b1022; pointer-events: none; }
+.stk__del { position: absolute; right: 2px; top: 2px; width: 28px; height: 28px; border-radius: 50%; border: 0; background: rgba(40,4,14,.85); color: var(--cream); font-size: 17px; line-height: 1; cursor: pointer; }
+.stk__del::after { content: ""; position: absolute; inset: -8px; }
+
+.emo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 4px; }
+.emo { min-height: 44px; font-size: 24px; line-height: 1; padding: 0; background: rgba(245,235,221,.06); border: 1px solid rgba(245,235,221,.15); border-radius: 10px; cursor: pointer; }
+.emo:hover { background: rgba(245,235,221,.18); }
+
+/* portrait / phones: strip stays on top, panel is a compact drawer under it */
+@media (orientation: portrait) {
+  .deco { width: min(100%, 520px); height: min(42vh, 340px); padding: 10px 12px; gap: 8px; }
+  .deco__hint { min-height: 0; }
+  .deco__tools button, .deco__tab { min-height: 40px; }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  .deco { width: 300px; padding: 8px 10px; gap: 6px; }
+  .deco__hint { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .deco { animation: none; } }
+
+.deco__fold { min-height: 40px; padding: 0 10px; margin-right: 8px; font: inherit; font-size: 12px; letter-spacing: .08em; color: rgba(245,235,221,.8); background: none; border: 0; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
+.deco.is-folded .deco__tabs, .deco.is-folded .deco__body, .deco.is-folded .deco__hint { display: none; }
+@media (orientation: portrait) { .deco.is-folded { height: auto; } }

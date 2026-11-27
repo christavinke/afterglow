@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>AFTERGLOW tests</title>
+<style>body{font:14px/1.5 monospace;background:#1a0a10;color:#f5ebdd;padding:24px}.ok{color:#9be29b}.bad{color:#ff8f8f}</style></head>
+<body><h1>AFTERGLOW unit tests</h1><p>Open this file through Live Server. Everything should be green.</p><pre id="out"></pre>
+<script type="module">
+import { parseLRC, parseManual, spreadLines, indexAt } from './js/lrc-parser.js';
+import { TEMPLATES, validateTemplate, getTemplate } from './js/templates.js';
+import { renderStrip } from './js/canvas.js';
+import { laceSVG } from './js/lace.js';
+import { validateSong, validSongs } from './js/song-library.js';
+import { hitTest, sizeOf, isEmojiText } from './js/sticker-render.js';
+import { STICKERS } from './js/stickers.js';
+
+const out = document.getElementById('out'); let fails = 0;
+function t(name, cond, info = '') { if (!cond) fails++; out.insertAdjacentHTML('beforeend', `<span class="${cond ? 'ok' : 'bad'}">${cond ? 'PASS' : 'FAIL'}</span> ${name} ${info}\n`); }
+const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+/* LRC parser */
+let r = parseLRC('[00:12.34]hello\n[01:02.5]world');
+t('LRC basic', eq(r.lines.map(l => [l.t, l.text]), [[12.34, 'hello'], [62.5, 'world']]));
+r = parseLRC('[00:05.00][00:15.00]repeat');
+t('LRC multi timestamp', r.lines.length === 2 && r.lines[1].t === 15);
+r = parseLRC('[00:20.00]b\n[00:10.00]a');
+t('LRC sorted', r.lines[0].text === 'a');
+r = parseLRC('[ti:Song]\n[ar:Me]\n[00:01.00]x');
+t('LRC meta tags', r.meta.ti === 'Song' && r.meta.ar === 'Me' && r.lines.length === 1);
+r = parseLRC('[offset:+500]\n[00:02.00]x');
+t('LRC offset +500ms makes it earlier', Math.abs(r.lines[0].t - 1.5) < 1e-6, String(r.lines[0].t));
+r = parseLRC('[00:01.00]one <00:01.50>two <00:02.00>three');
+t('LRC strips word timestamps', r.lines[0].text === 'one two three', r.lines[0].text);
+r = parseLRC('﻿[00:01.00]bom\r\n[00:02.00]crlf\r\n');
+t('LRC BOM + CRLF', r.lines.length === 2 && r.lines[0].text === 'bom');
+r = parseLRC('just text\nmore text');
+t('LRC invalid -> 0 lines, skipped counted', r.lines.length === 0 && r.skipped === 2);
+r = parseLRC('[00:01.5]a\n[00:01.05]b\n[00:01.500]c');
+t('LRC fraction widths (1, 2, 3 digits); equal times merge', eq(r.lines.map(l => l.t), [1.05, 1.5]) && r.lines[1].text === 'a\nc', JSON.stringify(r.lines));
+r = parseLRC('[00:05.00]hello\n[00:05.00]halo\n[00:06.00]next');
+t('LRC same timestamp lines merge into one entry', r.lines.length === 2 && r.lines[0].text === 'hello\nhalo', JSON.stringify(r.lines));
+r = parseLRC('[00:05.00]\n[00:05.00]real');
+t('LRC empty gap line is not merged into a real line', r.lines.length === 2, JSON.stringify(r.lines));
+r = parseLRC('[00:01.00][00:09.00]chorus');
+t('LRC multi-timestamp line still expands', r.lines.length === 2 && r.lines[1].t === 9);
+r = parseLRC('[00:03.00]\n[00:04.00]line');
+t('LRC keeps empty-text line (gap)', r.lines.length === 2 && r.lines[0].text === '');
+
+/* song template config */
+const goodSong = { id: 'a-1', title: 'T', artist: 'A', audio: 'x.mp3', art: 'x.jpg' };
+t('song: valid entry (lrc optional)', validateSong(goodSong).length === 0);
+t('song: missing audio rejected', validateSong({ ...goodSong, audio: '' }).length === 1);
+t('song: bad id rejected', validateSong({ ...goodSong, id: 'has space' }).length === 1);
+t('song: lrc must be a string', validateSong({ ...goodSong, lrc: 5 }).length === 1);
+{ const w = console.warn; console.warn = () => {};
+  const v = validSongs([goodSong, { ...goodSong }, { id: 'b', title: '' }, goodSong && { ...goodSong, id: 'c' }]);
+  console.warn = w;
+  t('song: duplicates + invalid entries are skipped, rest kept', eq(v.map(s => s.id), ['a-1', 'c'])); }
+t('song: shipped songs.js is valid', validSongs().length === 3);
+
+/* sticker editor maths + registry */
+{ const it = { type: 'img', ar: 0.5, s: 100, x: 200, y: 200, r: 0 };
+  t('sticker: size of image item', sizeOf(it).w === 100 && sizeOf(it).h === 50);
+  t('sticker: hit inside / outside', hitTest(it, 240, 210) && !hitTest(it, 240, 240));
+  const rot = { ...it, r: Math.PI / 2 };
+  t('sticker: hit test follows rotation', hitTest(rot, 200, 240) && !hitTest(rot, 240, 200));
+  t('sticker: emoji vs plain text detection', isEmojiText('👨‍👩‍👧') && isEmojiText('✌🏽') && !isEmojiText('abc')); }
+t('sticker registry: unique files, no sub-folders', new Set(STICKERS.map(s => s.file)).size === STICKERS.length && STICKERS.every(s => !s.file.includes('/')));
+
+/* manual lyrics + index */
+t('manual: trims + drops blanks', eq(parseManual(' a \n\n b\r\n'), ['a', 'b']));
+const sp = spreadLines(['a', 'b', 'c', 'd'], 100);
+t('spread: even spacing', eq(sp.map(l => l.t), [0, 25, 50, 75]));
+t('spread: no duration -> 4s per line', eq(spreadLines(['a', 'b'], 0).map(l => l.t), [0, 4]));
+const L = [{ t: 2 }, { t: 5 }, { t: 9 }];
+t('indexAt before first = -1', indexAt(L, 1.9) === -1);
+t('indexAt exact boundary', indexAt(L, 5) === 1);
+t('indexAt between', indexAt(L, 8.99) === 1);
+t('indexAt after last', indexAt(L, 999) === 2);
+t('indexAt empty', indexAt([], 3) === -1);
+
+/* templates */
+TEMPLATES.forEach(tp => t('template valid: ' + tp.id, validateTemplate(tp).length === 0, validateTemplate(tp).join(',')));
+t('template counts include 3, 4 and 5', [3, 4, 5].every(n => TEMPLATES.some(tp => tp.photoCount === n)));
+t('invalid template: slots mismatch', validateTemplate({ id: 'x', name: 'x', width: 100, height: 100, photoCount: 2, slots: [{ x: 0, y: 0, width: 10, height: 10 }] }).length > 0);
+t('invalid template: slot outside canvas', validateTemplate({ id: 'x', name: 'x', width: 100, height: 100, photoCount: 1, slots: [{ x: 90, y: 0, width: 20, height: 10 }] }).length > 0);
+t('getTemplate falls back to first', getTemplate('nope').id === TEMPLATES[0].id);
+
+/* renderer */
+for (const tp of TEMPLATES) {
+  const { canvas } = await renderStrip(tp, null, { scale: 0.25 });
+  t('render preview: ' + tp.id, canvas.width === Math.round(tp.width * .25) && canvas.height === Math.round(tp.height * .25));
+}
+let threw = false; try { await renderStrip(getTemplate('lace-five'), []); } catch { threw = true; }
+t('render with too few photos throws', threw);
+t('lace svg builds', laceSVG(400, 1200, 80).includes('<svg'));
+
+out.insertAdjacentHTML('beforeend', `\n<b>${fails ? fails + ' FAILED' : 'ALL PASSED'}</b>`);
+document.title = fails ? 'FAIL' : 'PASS';
+</script></body></html>
