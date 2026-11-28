@@ -75,7 +75,10 @@ function buildCovers(tpl) {
 
 /** Render the strip and play the developing animation, then show the result screen. */
 export async function present(tpl, photos, { alive = () => true } = {}) {
-  const { canvas, notice } = await renderStrip(tpl, photos);
+  const EXPORT_WIDTH = 1600;
+  const scale = EXPORT_WIDTH / tpl.width;
+
+  const { canvas, notice } = await renderStrip(tpl, photos, { scale });
   const png = await canvasToBlob(canvas, 'image/png');
   if (!alive()) return;
   if (notice) toast(notice, 6000);
